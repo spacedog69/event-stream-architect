@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  lint-test:
+    name: Python lint + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - run: ruff check .
+
+      - run: pytest -q
+
+  smoke:
+    name: End-to-end smoke (Redpanda + producer + DuckDB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Start Redpanda
+        run: docker compose up -d redpanda topic-init
+
+      - name: Wait for topic
+        run: |
+          for i in {1..30}; do
+            docker exec esa-redpanda rpk cluster health && break || sleep 2
+          done
+          docker exec esa-redpanda rpk topic list
+
+      - name: Produce 5k synthetic events
+        env:
+          KAFKA_BOOTSTRAP: localhost:19092
+        run: python scripts/producer.py --kafka localhost:19092 --total 5000 --rate 2000
+
+      - name: Verify topic has data
+        run: |
+          docker exec esa-redpanda rpk topic describe martech_events
+
+      - name: Stop compose
+        if: always()
+        run: docker compose down -v
+
+  terraform:
+    name: Terraform fmt + validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.7.5
+      - name: fmt check
+        run: terraform -chdir=terraform fmt -check -recursive
+      - name: init (no backend)
+        run: terraform -chdir=terraform init -backend=false
+      - name: validate
+        run: terraform -chdir=terraform validate

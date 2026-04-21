@@ -1,0 +1,11 @@
+# Core runtime
+kafka-python==2.0.2
+pyspark==3.5.1
+duckdb==1.0.0
+
+# Benchmark output
+pyarrow==16.1.0
+
+# Dev / lint
+ruff==0.5.0
+pytest==8.2.2

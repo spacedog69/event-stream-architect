@@ -1,0 +1,72 @@
+# Local dev stack for event-stream-architect.
+#
+# Redpanda is a Kafka-API-compatible broker in a single Go binary — no
+# ZooKeeper, no JVM, starts in ~2s. We use it instead of Apache Kafka for
+# local iteration; the Terraform modules under ./terraform/ target real
+# AWS MSK for production.
+#
+# Usage:
+#   docker compose up -d           # start broker + console
+#   docker compose down -v         # stop and wipe state
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.1.11
+    container_name: esa-redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092,PLAINTEXT://localhost:19092
+      - --pandaproxy-addr=0.0.0.0:8082
+      - --advertise-pandaproxy-addr=localhost:8082
+      - --rpc-addr=0.0.0.0:33145
+      - --advertise-rpc-addr=redpanda:33145
+    ports:
+      - "19092:9092"   # Kafka API (host -> broker)
+      - "18081:8081"   # Schema registry
+      - "18082:8082"   # Pandaproxy (HTTP)
+      - "19644:9644"   # Admin API
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  console:
+    image: redpandadata/console:v2.6.1
+    container_name: esa-console
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"    # UI at http://localhost:8080
+
+  # One-shot job: creates the martech_events topic with 6 partitions.
+  # Runs once and exits.
+  topic-init:
+    image: redpandadata/redpanda:v24.1.11
+    container_name: esa-topic-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        rpk --brokers redpanda:9092 topic create martech_events \
+          --partitions 6 --replicas 1 || true
+        rpk --brokers redpanda:9092 topic list
+
+volumes:
+  redpanda-data:

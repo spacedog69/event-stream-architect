@@ -1,0 +1,9 @@
+variable "cluster_name"      { type = string }
+variable "kafka_version"     { type = string }
+variable "broker_node_count" { type = number }
+variable "broker_instance"   { type = string }
+variable "vpc_id"             { type = string }
+variable "subnet_ids"         { type = list(string) }
+variable "topic_name"         { type = string }
+variable "topic_partitions"   { type = number }
+variable "retention_ms"       { type = number }

@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data + streaming state
+data/streaming/
+data/checkpoints/
+data/benchmark_results.*
+*.parquet
+*.crc
+_SUCCESS
+.spark-warehouse/
+spark-warehouse/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!example.tfvars
+.terraform.lock.hcl
+
+# IDE + OS
+.idea/
+.vscode/
+.DS_Store
+
+# Docker
+.docker/
